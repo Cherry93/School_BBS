@@ -13,22 +13,21 @@ Including another URLconf
     1. Import the include() function: from django.conf.urls import url, include
     2. Add a URL to urlpatterns:  url(r'^blog/', include('blog.urls'))
 """
-from django.conf.urls import url,include
+from django.urls import path, include, re_path
 from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 # from users import views
 from posts import views
+
 urlpatterns = [
-    url(r'^admin/', admin.site.urls),
-    url(r'^users/', include('users.urls')),
-    url(r'^', include('posts.urls')),
-    url(r'^', include('comments.urls')),
+    path('admin/', admin.site.urls),
+    path('users/', include('users.urls')),
+    path('', include('posts.urls')),
+    path('', include('comments.urls')),
     # 将 auth 应用中的 urls 模块包含进来
-    url(r'^users/', include('django.contrib.auth.urls')),
+    path('users/', include('django.contrib.auth.urls')),
     # 别忘记在顶部引入 views 模块
-    url(r'^$', views.index, name='index'),
-    url(r'^ueditor/',include('DjangoUeditor.urls' )),
-]+ static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
-
+    path('', views.index, name='index'),
+    path('ueditor/', include('DjangoUeditor.urls')),
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

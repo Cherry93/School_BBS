@@ -1,4 +1,4 @@
-from django.shortcuts import render,get_object_or_404,render_to_response,HttpResponse
+from django.shortcuts import render,get_object_or_404,HttpResponse
 from posts.models import Post,Category,Like,Favorite,Tag,Transmit
 from .forms import PostForm,AvaForm,UsrForm,PhForm,SigForm,QqForm,MaForm
 from users.models import User
@@ -14,16 +14,18 @@ from hotinfo.models import HotInfo
 from comments.views import new_comment
 
 ### 日期测试 文章按以下时间排序
-today = datetime.date.today()
-# print(today)
-year = today.year
-month = today.month
-day = today.day
-week = today.weekday()     #Day of week Monday = 0, Sunday = 6
-# 本周是从周一开始 周天 按周查询逻辑: 如果今天是0 那么就是今天的日期.如果是6 那么就是今天日期,推6天
+# 获取本周的起始和结束日期
+def get_week_range():
+    today = datetime.date.today()
+    # weekday(): Monday = 0, Sunday = 6
+    start_of_week = today - datetime.timedelta(days=today.weekday())
+    end_of_week = start_of_week + datetime.timedelta(days=6)
+    return start_of_week, end_of_week
 
-sartdata = datetime.date(year,month,day-week-2)
-enddata = datetime.date(year,month,day+week)
+# 获取当前年月日
+def get_current_ymd():
+    today = datetime.date.today()
+    return today.year, today.month, today.day
 # sartdata = datetime.date(2018,4,11)
 # enddata = datetime.date(2018,4,16)
 def index (request):
@@ -34,7 +36,6 @@ def index (request):
 
 
 class IndexView(ListView):          # 分页器写法
-    global year,month,day,week,sartdata,enddata
     model = Post
     template_name = 'posts/index.html'
     context_object_name = 'post_list'
@@ -49,11 +50,19 @@ class IndexView(ListView):          # 分页器写法
         print('2222222222222222222')
         # 调用父类的get_context_data方法
         context = super().get_context_data(**kwargs)
+        
+        # 获取日期范围
+        start_of_week, end_of_week = get_week_range()
+        year, month, day = get_current_ymd()
+        
         hot_list = Post.objects.all().order_by('-views')[0:8]   # 热点信息
         hotinfo = HotInfo.objects.all()[0:10]
-        timeweek = Post.objects.filter(created_time__range=(sartdata,enddata)).order_by('-views')
-        timemonth = Post.objects.filter(created_time__month= month).order_by('-views')[0:8]
-        timeday = Post.objects.filter(created_time__day= day).order_by('-views')
+        # 本周热榜：使用正确的本周日期范围
+        timeweek = Post.objects.filter(created_time__date__range=(start_of_week, end_of_week)).order_by('-views')
+        # 按月排序：需要同时过滤年份和月份
+        timemonth = Post.objects.filter(created_time__year=year, created_time__month=month).order_by('-views')[0:8]
+        # 按日排序：需要同时过滤年月日
+        timeday = Post.objects.filter(created_time__year=year, created_time__month=month, created_time__day=day).order_by('-views')
 
 
 
@@ -219,7 +228,7 @@ def comment(request,pk):    # 个人页面
 @login_required
 def add_favorite(request):
     print('hello')
-    if request.is_ajax():
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         user = request.user
         contentid = request.POST.getlist('contend_id')
 
@@ -243,7 +252,7 @@ def add_favorite(request):
 
 @login_required
 def add_like(request):
-    if request.is_ajax():
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         user = request.user
         contentid = request.POST.getlist('contend_id')
 
@@ -267,7 +276,7 @@ def add_transmit(request):      # 转发
     user = request.user
     post = Post.objects.all()
 
-    if request.is_ajax():
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         user = request.user
         contentid = request.POST.getlist('contend_id')
 
