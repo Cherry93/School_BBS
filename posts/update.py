@@ -1,5 +1,5 @@
-from .forms import PostForm,AvaForm,UsrForm,PhForm,SigForm,QqForm,MaForm
-from django.shortcuts import render,get_object_or_404,render_to_response
+from .forms import PostForm, AvaForm, UsrForm, PhForm, SigForm, QqForm, MaForm
+from django.shortcuts import render
 
 
 def update_ava(request):    # 个人页面头像修改

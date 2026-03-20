@@ -1,4 +1,4 @@
-from django.shortcuts import render, get_object_or_404, redirect,HttpResponse,render_to_response
+from django.shortcuts import render, get_object_or_404, redirect, HttpResponse
 from posts.models import Post
 from users.models import User
 from .models import Comment,CommentReply
@@ -65,35 +65,29 @@ def post_comment(request, post_pk):
 
 def reply(request,com_pk):      # 评论回复逻辑：ajax请求评论的作者和内容，完了存入数据库，再渲染页面
     if request.is_ajax():
-        content = request.POST.getlist('content')
-        replay_user = request.POST.getlist('user')
-        re_id = User.objects.filter(username = replay_user)
+        # 修复：使用get而不是getlist来获取单个值
+        content = request.POST.get('content')
+        replay_user = request.POST.get('user')
         replay_time = datetime.datetime.today()
         author = request.user
-        author1 = author.id
         comment = Comment.objects.get(id=com_pk)
-        # print(content, replay_user, replay_time, author,comment,author1)
         if content:
-            CommentReply.objects.create(content=content,comment_id=com_pk,author_id=author1,replay_user_id=author1,replay_time=replay_time)
-            return HttpResponse(json.dumps({'content':content}))
+            # 修复：content是字符串，正确存储
+            CommentReply.objects.create(content=content, comment_id=com_pk, author=author, replay_user=author, replay_time=replay_time)
+            return HttpResponse(json.dumps({'content': content}))
     else:
         reply_list = CommentReply.objects.all()
-        return render_to_response('posts/detail3.html',{ 'reply_list':reply_list},content_type="application/json")
+        return HttpResponse(json.dumps({'reply_list': list(reply_list.values())}), content_type="application/json")
 
 
 def new_comment(request):           # 最新评论逻辑：当前登录的作者，找到他所发布的所有帖子，再遍历每篇帖子，
-    newcomment_list =[]              # 找到帖子下所有的评论，再截取最前面的评论，放到一个列表，再遍历列表，显示最前面的
-    userid = request.user
-    userid = 3
-    post_list = Post.objects.filter(author = userid)
-    for post in post_list:
-        comm_list = post.comment_set.all()
-        num = len(comm_list)
-        print('-----------------------------------------------------num',num)
-        if num ==0:
-            pass
-        else:
-            newcomment_list.append(post[:-1])
-    print('------------------------------------newcomment_list',newcomment_list)
-
-    return render(request,'posts/index.html',newcomment_list)
+    newcomment_list = []             # 找到帖子下所有的评论，再截取最前面的评论，放到一个列表，再遍历列表，显示最前面的
+    # 修复：移除硬编码的userid，正确获取当前登录用户
+    if request.user.is_authenticated:
+        post_list = Post.objects.filter(author=request.user)
+        for post in post_list:
+            comm_list = post.comment_set.all()
+            if comm_list.exists():
+                newcomment_list.append(post)
+    
+    return render(request, 'posts/index.html', {'newcomment_list': newcomment_list})
