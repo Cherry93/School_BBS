@@ -7,11 +7,13 @@ from DjangoUeditor.models import UEditorField
 
 class Comment(models.Model):
     """评论"""
-    user = models.ForeignKey(User)
+    # 修复：Django 2.x 必须指定 on_delete 参数
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
     text = UEditorField(width=900, height=200, imagePath="images/",
-                           filePath="images/", verbose_name=u"评论内容",blank=True,default='评论')
+                           filePath="images/", verbose_name=u"评论内容", blank=True, default='评论')
     created_time = models.DateTimeField(auto_now_add=True)
-    post = models.ForeignKey(Post)
+    # 修复：Django 2.x 必须指定 on_delete 参数
+    post = models.ForeignKey(Post, on_delete=models.CASCADE)
 
     def __str__(self):
         return self.text[:20]
@@ -20,7 +22,8 @@ class Comment(models.Model):
 class CommentReply(models.Model):
     """回复"""
     content = models.TextField()
-    comment = models.ForeignKey(Comment, related_name='comment_replies')
+    # 修复：Django 2.x 必须指定 on_delete 参数
+    comment = models.ForeignKey(Comment, related_name='comment_replies', on_delete=models.CASCADE)
     author = models.ForeignKey(User, related_name='user_comment_replies', null=True, blank=True,
                                on_delete=models.SET_NULL)
     replay_user = models.ForeignKey(User, related_name='user_replied', null=True, blank=True, on_delete=models.SET_NULL)

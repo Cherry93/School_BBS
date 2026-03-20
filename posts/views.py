@@ -1,4 +1,4 @@
-from django.shortcuts import render,get_object_or_404,render_to_response,HttpResponse
+from django.shortcuts import render, get_object_or_404, HttpResponse
 from posts.models import Post,Category,Like,Favorite,Tag,Transmit
 from .forms import PostForm,AvaForm,UsrForm,PhForm,SigForm,QqForm,MaForm
 from users.models import User
@@ -15,15 +15,13 @@ from comments.views import new_comment
 
 ### 日期测试 文章按以下时间排序
 today = datetime.date.today()
-# print(today)
 year = today.year
 month = today.month
 day = today.day
 week = today.weekday()     #Day of week Monday = 0, Sunday = 6
-# 本周是从周一开始 周天 按周查询逻辑: 如果今天是0 那么就是今天的日期.如果是6 那么就是今天日期,推6天
-
-sartdata = datetime.date(year,month,day-week-2)
-enddata = datetime.date(year,month,day+week)
+# 本周是从周一开始到周日结束
+startdata = today - datetime.timedelta(days=week)
+enddata = startdata + datetime.timedelta(days=6)
 # sartdata = datetime.date(2018,4,11)
 # enddata = datetime.date(2018,4,16)
 def index (request):
@@ -34,26 +32,33 @@ def index (request):
 
 
 class IndexView(ListView):          # 分页器写法
-    global year,month,day,week,sartdata,enddata
     model = Post
     template_name = 'posts/index.html'
     context_object_name = 'post_list'
     # 指定 paginate_by 属性后开启分页功能，其值代表每一页包含多少篇文章
     paginate_by = 9
 
-
     # 重写get_context_data,一遍放入我们的分页的起始页面和结束页码
     def get_context_data(self, **kwargs):
-        print('--------------11111111111')
-        print(kwargs)
-        print('2222222222222222222')
+        # 修复：日期计算应该在每次请求时重新计算，而不是使用全局变量
+        today = datetime.date.today()
+        year = today.year
+        month = today.month
+        day = today.day
+        week = today.weekday()     #Day of week Monday = 0, Sunday = 6
+        startdata = today - datetime.timedelta(days=week)
+        enddata = startdata + datetime.timedelta(days=6)
+        
         # 调用父类的get_context_data方法
         context = super().get_context_data(**kwargs)
         hot_list = Post.objects.all().order_by('-views')[0:8]   # 热点信息
         hotinfo = HotInfo.objects.all()[0:10]
-        timeweek = Post.objects.filter(created_time__range=(sartdata,enddata)).order_by('-views')
-        timemonth = Post.objects.filter(created_time__month= month).order_by('-views')[0:8]
-        timeday = Post.objects.filter(created_time__day= day).order_by('-views')
+        # 修复：使用正确的日期范围
+        timeweek = Post.objects.filter(created_time__date__range=(startdata, enddata)).order_by('-views')
+        # 修复：按月查询需要同时指定年份和月份
+        timemonth = Post.objects.filter(created_time__year=year, created_time__month=month).order_by('-views')[0:8]
+        # 修复：按日查询需要同时指定年、月、日
+        timeday = Post.objects.filter(created_time__year=year, created_time__month=month, created_time__day=day).order_by('-views')
 
 
 
