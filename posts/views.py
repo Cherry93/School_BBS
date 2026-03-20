@@ -14,55 +14,39 @@ from hotinfo.models import HotInfo
 from comments.views import new_comment
 
 ### 日期测试 文章按以下时间排序
-today = datetime.date.today()
-# print(today)
-year = today.year
-month = today.month
-day = today.day
-week = today.weekday()     #Day of week Monday = 0, Sunday = 6
-# 本周是从周一开始 周天 按周查询逻辑: 如果今天是0 那么就是今天的日期.如果是6 那么就是今天日期,推6天
-
-sartdata = datetime.date(year,month,day-week-2)
-enddata = datetime.date(year,month,day+week)
-# sartdata = datetime.date(2018,4,11)
-# enddata = datetime.date(2018,4,16)
-def index (request):
-    # if request.method=='GET':
-    #     return HttpResponse('welcome')
-    return  render(request,'posts/index2.html',{})
+# 日期计算已移至 get_context_data 方法内部，每次请求时动态计算
 
 
+def index(request):
+    return render(request, 'posts/index2.html', {})
 
-class IndexView(ListView):          # 分页器写法
-    global year,month,day,week,sartdata,enddata
+
+class IndexView(ListView):
     model = Post
     template_name = 'posts/index.html'
     context_object_name = 'post_list'
-    # 指定 paginate_by 属性后开启分页功能，其值代表每一页包含多少篇文章
     paginate_by = 9
 
 
-    # 重写get_context_data,一遍放入我们的分页的起始页面和结束页码
     def get_context_data(self, **kwargs):
-        print('--------------11111111111')
-        print(kwargs)
-        print('2222222222222222222')
-        # 调用父类的get_context_data方法
         context = super().get_context_data(**kwargs)
-        hot_list = Post.objects.all().order_by('-views')[0:8]   # 热点信息
+        
+        today = datetime.date.today()
+        year = today.year
+        month = today.month
+        day = today.day
+        week = today.weekday()
+        
+        start_of_week = today - datetime.timedelta(days=week)
+        end_of_week = today + datetime.timedelta(days=6 - week)
+        
+        hot_list = Post.objects.all().order_by('-views')[0:8]
         hotinfo = HotInfo.objects.all()[0:10]
-        timeweek = Post.objects.filter(created_time__range=(sartdata,enddata)).order_by('-views')
-        timemonth = Post.objects.filter(created_time__month= month).order_by('-views')[0:8]
-        timeday = Post.objects.filter(created_time__day= day).order_by('-views')
+        timeweek = Post.objects.filter(created_time__date__range=(start_of_week, end_of_week)).order_by('-views')
+        timemonth = Post.objects.filter(created_time__year=year, created_time__month=month).order_by('-views')[0:8]
+        timeday = Post.objects.filter(created_time__year=year, created_time__month=month, created_time__day=day).order_by('-views')
 
-
-
-        # 最新评论逻辑：当前登录的作者，找到他所发布的所有帖子，再遍历每篇帖子，
-        # 找到帖子下所有的评论，再截取最前面的评论，放到一个列表，再遍历列表，显示最前面的
-        ########## 最新评论 #########
-        #context.get()
-        print(context)
-        context.update({'hot_list': hot_list,'hotinfo':hotinfo,'timeweek':timeweek,'timemonth':timemonth,'timeday':timeday})
+        context.update({'hot_list': hot_list, 'hotinfo': hotinfo, 'timeweek': timeweek, 'timemonth': timemonth, 'timeday': timeday})
         return context
 
 
@@ -218,24 +202,17 @@ def comment(request,pk):    # 个人页面
 
 @login_required
 def add_favorite(request):
-    print('hello')
-    if request.is_ajax():
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
         user = request.user
         contentid = request.POST.getlist('contend_id')
-
-        # contentid = request.POST.get('contend_id')
-        print(contentid[0])
         post = Post.objects.get(id=contentid[0])
-        print(post)
         created_time = datetime.datetime.now()
         post_id = Favorite.objects.filter(post_id=post)
-        print(post_id)
         if post_id.exists():
             resp = {'status': '已经收藏'}
             return HttpResponse(json.dumps(resp), content_type="application/json")
-
         else:
-            post.favo_num +=1
+            post.favo_num += 1
             post.save()
             Favorite.objects.update_or_create(user=user, post=post, created_time=created_time)
             resp = {'errorcode': 100, 'status': '收藏成功'}
@@ -243,11 +220,9 @@ def add_favorite(request):
 
 @login_required
 def add_like(request):
-    if request.is_ajax():
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
         user = request.user
         contentid = request.POST.getlist('contend_id')
-
-        # contentid = request.POST.get('contend_id')
         post = Post.objects.get(id=contentid[0])
         created_time = datetime.datetime.now()
         post_id = Like.objects.filter(post_id=post)
@@ -255,27 +230,18 @@ def add_like(request):
             resp = {'status': '已经点赞'}
             return HttpResponse(json.dumps(resp), content_type="application/json")
         else:
-            post.like_num +=1
+            post.like_num += 1
             post.save()
             Like.objects.update_or_create(user=user, post=post, created_time=created_time)
             resp = {'errorcode': 100, 'status': '成功点赞'}
             return HttpResponse(json.dumps(resp), content_type="application/json")
 
 @login_required
-def add_transmit(request):      # 转发
-    path = request.path
-    user = request.user
-    post = Post.objects.all()
-
-    if request.is_ajax():
+def add_transmit(request):
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest':
         user = request.user
         contentid = request.POST.getlist('contend_id')
-
-        # contentid = request.POST.get('contend_id')
         post = Post.objects.get(id=contentid[0])
-
-        post.save()
-
         created_time = datetime.datetime.now()
         post_id = Transmit.objects.filter(post_id=post)
         if post_id.exists():
@@ -284,7 +250,7 @@ def add_transmit(request):      # 转发
         else:
             post.transmit_num += 1
             post.save()
-            post.id = None  # 只需要改变新对象的主键值，然后运行save() 复制数据库
+            post.id = None
             post.post_from += 1
             post.views = 0
             post.save()
