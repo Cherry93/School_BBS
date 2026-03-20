@@ -7,13 +7,18 @@ import json
 from django.views.decorators.csrf import csrf_exempt
 import datetime
 import random
-from django.utils import six
+try:
+    from django.utils import six
+    from django.utils.six.moves.urllib.request import urlopen
+    from django.utils.six.moves.urllib.parse import urljoin
+except ImportError:
+    import sys
+    six = None
+    from urllib.request import urlopen
+    from urllib.parse import urljoin
 
-from django.utils.six.moves.urllib.request import urlopen
-from django.utils.six.moves.urllib.parse import urljoin
 
-
-if six.PY3:
+if sys.version_info[0] >= 3:
     long = int
 
 
