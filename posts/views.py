@@ -22,8 +22,8 @@ day = today.day
 week = today.weekday()     #Day of week Monday = 0, Sunday = 6
 # 本周是从周一开始 周天 按周查询逻辑: 如果今天是0 那么就是今天的日期.如果是6 那么就是今天日期,推6天
 
-sartdata = datetime.date(year,month,day-week-2)
-enddata = datetime.date(year,month,day+week)
+sartdata = today - datetime.timedelta(days=week)
+enddata = sartdata + datetime.timedelta(days=6)
 # sartdata = datetime.date(2018,4,11)
 # enddata = datetime.date(2018,4,16)
 def index (request):
@@ -221,11 +221,11 @@ def add_favorite(request):
     print('hello')
     if request.is_ajax():
         user = request.user
-        contentid = request.POST.getlist('contend_id')
+        contentid = request.POST.get('contend_id')
 
         # contentid = request.POST.get('contend_id')
-        print(contentid[0])
-        post = Post.objects.get(id=contentid[0])
+        print(contentid)
+        post = Post.objects.get(id=contentid)
         print(post)
         created_time = datetime.datetime.now()
         post_id = Favorite.objects.filter(post_id=post)
@@ -245,10 +245,10 @@ def add_favorite(request):
 def add_like(request):
     if request.is_ajax():
         user = request.user
-        contentid = request.POST.getlist('contend_id')
+        contentid = request.POST.get('contend_id')
 
         # contentid = request.POST.get('contend_id')
-        post = Post.objects.get(id=contentid[0])
+        post = Post.objects.get(id=contentid)
         created_time = datetime.datetime.now()
         post_id = Like.objects.filter(post_id=post)
         if post_id.exists():
@@ -269,10 +269,10 @@ def add_transmit(request):      # 转发
 
     if request.is_ajax():
         user = request.user
-        contentid = request.POST.getlist('contend_id')
+        contentid = request.POST.get('contend_id')
 
         # contentid = request.POST.get('contend_id')
-        post = Post.objects.get(id=contentid[0])
+        post = Post.objects.get(id=contentid)
 
         post.save()
 
