@@ -13,17 +13,13 @@ from comments.models import CommentReply
 from hotinfo.models import HotInfo
 from comments.views import new_comment
 
-### 日期测试 文章按以下时间排序
-today = datetime.date.today()
-# print(today)
-year = today.year
-month = today.month
-day = today.day
-week = today.weekday()     #Day of week Monday = 0, Sunday = 6
-# 本周是从周一开始 周天 按周查询逻辑: 如果今天是0 那么就是今天的日期.如果是6 那么就是今天日期,推6天
 
-sartdata = datetime.date(year,month,day-week-2)
-enddata = datetime.date(year,month,day+week)
+def get_week_date_range():
+    today = datetime.date.today()
+    weekday = today.weekday()
+    start_date = today - datetime.timedelta(days=weekday + 2)
+    end_date = today + datetime.timedelta(days=6 - weekday)
+    return start_date, end_date
 # sartdata = datetime.date(2018,4,11)
 # enddata = datetime.date(2018,4,16)
 def index (request):
@@ -33,12 +29,10 @@ def index (request):
 
 
 
-class IndexView(ListView):          # 分页器写法
-    global year,month,day,week,sartdata,enddata
+class IndexView(ListView):
     model = Post
     template_name = 'posts/index.html'
     context_object_name = 'post_list'
-    # 指定 paginate_by 属性后开启分页功能，其值代表每一页包含多少篇文章
     paginate_by = 9
 
 
@@ -47,10 +41,13 @@ class IndexView(ListView):          # 分页器写法
         print('--------------11111111111')
         print(kwargs)
         print('2222222222222222222')
-        # 调用父类的get_context_data方法
         context = super().get_context_data(**kwargs)
-        hot_list = Post.objects.all().order_by('-views')[0:8]   # 热点信息
+        hot_list = Post.objects.all().order_by('-views')[0:8]
         hotinfo = HotInfo.objects.all()[0:10]
+        sartdata, enddata = get_week_date_range()
+        today = datetime.date.today()
+        month = today.month
+        day = today.day
         timeweek = Post.objects.filter(created_time__range=(sartdata,enddata)).order_by('-views')
         timemonth = Post.objects.filter(created_time__month= month).order_by('-views')[0:8]
         timeday = Post.objects.filter(created_time__day= day).order_by('-views')
@@ -228,7 +225,7 @@ def add_favorite(request):
         post = Post.objects.get(id=contentid[0])
         print(post)
         created_time = datetime.datetime.now()
-        post_id = Favorite.objects.filter(post_id=post)
+        post_id = Favorite.objects.filter(user=user, post_id=post)
         print(post_id)
         if post_id.exists():
             resp = {'status': '已经收藏'}
@@ -250,7 +247,7 @@ def add_like(request):
         # contentid = request.POST.get('contend_id')
         post = Post.objects.get(id=contentid[0])
         created_time = datetime.datetime.now()
-        post_id = Like.objects.filter(post_id=post)
+        post_id = Like.objects.filter(user=user, post_id=post)
         if post_id.exists():
             resp = {'status': '已经点赞'}
             return HttpResponse(json.dumps(resp), content_type="application/json")
@@ -262,7 +259,7 @@ def add_like(request):
             return HttpResponse(json.dumps(resp), content_type="application/json")
 
 @login_required
-def add_transmit(request):      # 转发
+def add_transmit(request):
     path = request.path
     user = request.user
     post = Post.objects.all()
@@ -272,23 +269,26 @@ def add_transmit(request):      # 转发
         contentid = request.POST.getlist('contend_id')
 
         # contentid = request.POST.get('contend_id')
-        post = Post.objects.get(id=contentid[0])
-
-        post.save()
+        original_post = Post.objects.get(id=contentid[0])
 
         created_time = datetime.datetime.now()
-        post_id = Transmit.objects.filter(post_id=post)
+        post_id = Transmit.objects.filter(user=user, post_id=original_post)
         if post_id.exists():
             resp = {'status': '已转发'}
             return HttpResponse(json.dumps(resp), content_type="application/json")
         else:
-            post.transmit_num += 1
-            post.save()
-            post.id = None  # 只需要改变新对象的主键值，然后运行save() 复制数据库
-            post.post_from += 1
-            post.views = 0
-            post.save()
-            Transmit.objects.update_or_create(user=user, post=post, created_time=created_time)
+            original_post.transmit_num += 1
+            original_post.save()
+            new_post = Post(
+                title=original_post.title,
+                content_html=original_post.content_html,
+                author=user,
+                category=original_post.category,
+                post_from=1,
+                views=0
+            )
+            new_post.save()
+            Transmit.objects.update_or_create(user=user, post=new_post, created_time=created_time)
             resp = {'errorcode': 100, 'status': '成功转发'}
             return HttpResponse(json.dumps(resp), content_type="application/json")
 
