@@ -63,28 +63,27 @@ def post_comment(request, post_pk):
     return redirect(post)
 
 
-def reply(request,com_pk):      # 评论回复逻辑：ajax请求评论的作者和内容，完了存入数据库，再渲染页面
+def reply(request,com_pk):
     if request.is_ajax():
-        content = request.POST.getlist('content')
-        replay_user = request.POST.getlist('user')
-        re_id = User.objects.filter(username = replay_user)
+        content = request.POST.get('content')
+        replay_user = request.POST.get('user')
+        re_id = User.objects.filter(username = replay_user).first()
         replay_time = datetime.datetime.today()
         author = request.user
         author1 = author.id
         comment = Comment.objects.get(id=com_pk)
-        # print(content, replay_user, replay_time, author,comment,author1)
         if content:
-            CommentReply.objects.create(content=content,comment_id=com_pk,author_id=author1,replay_user_id=author1,replay_time=replay_time)
+            replay_user_id = re_id.id if re_id else author1
+            CommentReply.objects.create(content=content,comment_id=com_pk,author_id=author1,replay_user_id=replay_user_id,replay_time=replay_time)
             return HttpResponse(json.dumps({'content':content}))
     else:
         reply_list = CommentReply.objects.all()
         return render_to_response('posts/detail3.html',{ 'reply_list':reply_list},content_type="application/json")
 
 
-def new_comment(request):           # 最新评论逻辑：当前登录的作者，找到他所发布的所有帖子，再遍历每篇帖子，
-    newcomment_list =[]              # 找到帖子下所有的评论，再截取最前面的评论，放到一个列表，再遍历列表，显示最前面的
+def new_comment(request):
+    newcomment_list =[]
     userid = request.user
-    userid = 3
     post_list = Post.objects.filter(author = userid)
     for post in post_list:
         comm_list = post.comment_set.all()
@@ -93,7 +92,7 @@ def new_comment(request):           # 最新评论逻辑：当前登录的作者
         if num ==0:
             pass
         else:
-            newcomment_list.append(post[:-1])
+            newcomment_list.append(post)
     print('------------------------------------newcomment_list',newcomment_list)
 
-    return render(request,'posts/index.html',newcomment_list)
+    return render(request,'posts/index.html',{'newcomment_list':newcomment_list})
