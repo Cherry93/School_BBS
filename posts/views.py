@@ -22,8 +22,9 @@ day = today.day
 week = today.weekday()     #Day of week Monday = 0, Sunday = 6
 # 本周是从周一开始 周天 按周查询逻辑: 如果今天是0 那么就是今天的日期.如果是6 那么就是今天日期,推6天
 
-sartdata = datetime.date(year,month,day-week-2)
-enddata = datetime.date(year,month,day+week)
+# 修复：使用 timedelta 正确计算本周开始和结束日期
+sartdata = today - datetime.timedelta(days=week)
+enddata = today + datetime.timedelta(days=(6-week))
 # sartdata = datetime.date(2018,4,11)
 # enddata = datetime.date(2018,4,16)
 def index (request):
