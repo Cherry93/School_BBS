@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from . import settings as USettings
-from django.utils.six.moves.urllib.parse import urljoin
+try:
+    from django.utils.six.moves.urllib.parse import urljoin
+except ImportError:
+    from urllib.parse import urljoin
 
 
 class UEditorEventHandler(object):
